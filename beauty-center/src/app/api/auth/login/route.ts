@@ -1,6 +1,5 @@
 import { loginSchema } from "@/types/Auth.type";
 import { AuthService } from "@/services/Auth.service";
-import { normalizePhone } from "@/types/Auth.type";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -17,9 +16,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { phone } = parsed.data;
+    const { email } = parsed.data;
 
-    await AuthService.requestOtp(normalizePhone(phone));
+    await AuthService.requestOtp(email);
 
     return NextResponse.json({ message: "OTP sent" }, { status: 200 });
   } catch (err) {

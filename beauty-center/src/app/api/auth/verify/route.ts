@@ -1,7 +1,7 @@
 import { verifySchema } from "@/types/Auth.type";
 import { AuthService } from "@/services/Auth.service";
-import { normalizePhone } from "@/types/Auth.type";
 import { NextRequest, NextResponse } from "next/server";
+
 import { z } from "zod";
 export async function POST(request: NextRequest) {
   try {
@@ -14,8 +14,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { phone, otp_code } = parsed.data;
-    const token = await AuthService.verifyOtp(normalizePhone(phone), otp_code);
+    const { email, otp_code } = parsed.data;
+    const token = await AuthService.verifyOtp(email, otp_code);
 
     return NextResponse.json({ token }, { status: 200 });
   } catch (err) {

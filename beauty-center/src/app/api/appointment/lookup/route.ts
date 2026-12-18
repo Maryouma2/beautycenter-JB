@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
 
     const parsed = getAppointmentLookup.safeParse({
-        phone_number: searchParams.get("phone_number") ?? undefined,
+        email: searchParams.get("email") ?? undefined,
     });
 
     if (!parsed.success) {
@@ -17,8 +17,8 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-        const appointments = await appointmentService.getlookupAppointment(
-            parsed.data.phone_number
+        const appointments = await appointmentService.getLookupAppointment(
+            parsed.data.email
         );
         return NextResponse.json(appointments, { status: 200 });
     } catch (e) {

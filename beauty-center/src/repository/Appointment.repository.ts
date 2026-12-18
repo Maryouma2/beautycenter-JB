@@ -1,14 +1,20 @@
 import { prisma } from "@/lib/db";
 import { AppointmentResult, appointmentValidate, appointmentValidation } from "@/types/Appointment.type";
+import { createHash, randomUUID } from "node:crypto";
+
+const hashToken = (token: string) =>
+    createHash("sha256").update(token).digest("hex");
 
 export class AppointmentRepository {
     static async createAppointment(data: appointmentValidate & { client_id: string }): Promise<AppointmentResult> {
+        const confirmationToken = randomUUID();
         const appointment = await prisma.appointment.create({
             data: {
                 client_id: data.client_id,
                 date: new Date(data.date),
                 status: "confirmed",
-                confirmation_token: crypto.randomUUID(),
+                confirmation_token_hash: hashToken(confirmationToken),
+                confirmation_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
                 appointment_services: {
                     create: data.services.map((s) => ({
                         service_id: s.service_id,
@@ -29,6 +35,7 @@ export class AppointmentRepository {
             client_id: appointment.client_id,
             date: appointment.date.toISOString().slice(0, 10),
             status: appointment.status,
+            confirmation_token: confirmationToken,
             services: appointment.appointment_services.map((service) => ({
                 service_id: service.service_id,
                 service_name: service.service.name,
@@ -74,11 +81,11 @@ Related keywords: every (all items match) and none (no item matches)*/
         }));
     }
 
-    static async getConfirmationAppointment(confirmation_token: string): Promise<AppointmentResult | null> {
+    static async getConfirmationAppointment(confirmationToken: string): Promise<AppointmentResult | null> {
 
         const appointment = await prisma.appointment.findUnique({
             where: {
-                confirmation_token,
+                confirmation_token_hash: hashToken(confirmationToken),
             },
             include: {
                 appointment_services: {
@@ -104,12 +111,12 @@ Related keywords: every (all items match) and none (no item matches)*/
         };
     }
 
-    static async getLookupAppointment(phone_number: string): Promise<AppointmentResult[]> {
+    static async getLookupAppointment(email: string): Promise<AppointmentResult[]> {
 
         const appointment = await prisma.appointment.findMany({
             where: {
                 client: {
-                    phone_number,
+                    email,
                 },
             },
             include: {
@@ -149,11 +156,11 @@ Related keywords: every (all items match) and none (no item matches)*/
         });
     }
 
-    static async findByIdAndToken(appointment_id: string, confirmation_token: string) {
+    static async findByIdAndToken(appointment_id: string, confirmationToken: string) {
         return prisma.appointment.findFirst({
             where: {
                 id: appointment_id,
-                confirmation_token
+                confirmation_token_hash: hashToken(confirmationToken),
             },
             include: {
                 appointment_services: true

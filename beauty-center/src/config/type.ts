@@ -1,5 +1,5 @@
-export interface TokenPayload{
+import { JwtPayload } from "jsonwebtoken";
+
+export interface TokenPayload extends JwtPayload{
    UserId:string;
-   exp:number;
-   iat:number;//issued at
 }

@@ -1,5 +1,5 @@
 import { AppointmentRepository } from "@/repository/Appointment.repository";
-import { clientRepository } from "@/repository/Cient.repository";
+import { clientRepository } from "@/repository/Client.repository";
 import { appointmentService } from "@/services/Appointment.service";
 import { appointmentValidation, getAppointmentQueryValidation } from "@/types/Appointment.type";
 import { NextRequest, NextResponse } from "next/server";
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     try {
         const client = await clientRepository.findOrCreate(
             parsedData.data.name,
-            parsedData.data.phone_number,
+            parsedData.data.email,
         )
         const appointment = await appointmentService.createAppointment({
             ...parsedData.data,
