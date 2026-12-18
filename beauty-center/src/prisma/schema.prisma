@@ -23,7 +23,7 @@ datasource db {
 model Client{
    id String @id @default(uuid())
    name String
-   phone_number String @unique
+   email String @unique
    created_at DateTime @default(now())
    appointments Appointment[]
 }
@@ -32,9 +32,14 @@ model Appointment{
   id String @id @default(uuid())
   client_id String  
   date DateTime @db.Date
-  status String
-  confirmation_token String @unique
+  status AppointmentStatus @default(pending)
+  confirmation_token_hash String @unique
+  confirmation_expires_at DateTime 
+  confirmed_at  DateTime?
+  cancel_token_hash String? @unique
+  cancelled_at  DateTime?
   created_at DateTime @default(now())
+
   appointment_services AppointmentService[]
   client Client @relation(fields: [client_id],references: [id])
 }
@@ -46,6 +51,7 @@ model Service{
   description String?
   duration_minutes Int
   room_id Int
+
   appointment_services AppointmentService[]
   room Room @relation(fields: [room_id],references: [id])
 }
@@ -60,11 +66,15 @@ model Room{
 model Owner{
   id Int @id @default(autoincrement())
   name String
-  phone String
-  otp_code String?
+  email String @unique
+  password_hash String
+  email_verified_at DateTime?
+  otp_code_hash String?
   otp_expires_at DateTime?
-  otp_verified_at DateTime?
+  otp_purpose String? 
+  otp_attempts Int @default(0)
   created_at DateTime @default(now())
+
   opening_hours OpeningHours[]
 }
 
@@ -74,8 +84,9 @@ model AppointmentService{
   service_id String
   start_time DateTime @db.Time
   end_time DateTime @db.Time
-  status AppointmentStatus
+  status AppointmentStatus @default(pending)
   created_at DateTime @default(now())
+
   appointment Appointment @relation(fields: [appointment_id],references: [id])
   service Service @relation(fields: [service_id],references: [id])
 }
@@ -87,5 +98,7 @@ model OpeningHours{
   open_time DateTime @db.Time
   close_time DateTime @db.Time
   is_closed Boolean @default(false)
+
+  @@unique([owner_id, day_of_week])
   owner Owner @relation(fields: [owner_id],references: [id])
 }

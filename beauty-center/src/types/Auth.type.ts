@@ -1,18 +1,11 @@
 import * as z from "zod";
 
 export const loginSchema = z.object({
-  phone: z
-    .string()
-    .regex(/^(\+961 ?)?\d{7,8}$/, "Enter a valid Lebanese number"),
+  email: z.string().email("Enter a valid email address"),
 });
 
-export const normalizePhone = (p: string) => {
-  const digits = p.replace(/\s/g, "").replace(/^\+961/, "");
-  return `+961${digits}`;
-};
-
 export const verifySchema = z.object({
-  phone: z.string().regex(/^(\+961 ?)?\d{7,8}$/, "Enter a valid Lebanese number"),
+  email: z.string().email("Enter a valid email address"),
   otp_code: z.string().regex(/^\d{6}$/, "OTP must be 6 digits"),
 });
 

@@ -1,5 +1,20 @@
-import { PrismaClient } from '@/app/generated/prisma/client';
+import { createHash } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { hash as bcryptHash } from 'bcryptjs';
+import { PrismaClient } from '@/app/generated/prisma/client';
+
+const DEV_PASSWORD = 'BeautyCenter2026!';
+const OWNER_2_PENDING_OTP = '654321';
+const APPOINTMENT_CONFIRMATION_TOKENS = {
+    completed: 'confirm-completed-001',
+    confirmed: 'confirm-confirmed-002',
+    pending: 'confirm-pending-003',
+    expiredPending: 'confirm-expired-pending-004',
+    cancelled: 'confirm-cancelled-005',
+    noShow: 'confirm-no-show-006',
+    multiService: 'confirm-multi-service-007',
+};
+const APPOINTMENT_CANCEL_TOKEN = 'cancel-cancelled-005';
 
 const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -16,7 +31,25 @@ const dateAt = (daysFromToday: number, hour: number, minute = 0) => {
 const timeAt = (hour: number, minute = 0) =>
     new Date(Date.UTC(1970, 0, 1, hour, minute));
 
+const openDayDateAt = (daysFromToday: number, hour: number, minute = 0) => {
+    const direction = daysFromToday < 0 ? -1 : 1;
+    let offset = daysFromToday;
+
+    while (dateAt(offset, 0).getDay() === 0) {
+        offset += direction;
+    }
+
+    const date = dateAt(offset, hour, minute);
+    return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+};
+
+const sha256 = (value: string) =>
+    createHash('sha256').update(value).digest('hex');
+
 async function main() {
+    const passwordHash = await bcryptHash(DEV_PASSWORD, 10);
+    const pendingOtpHash = sha256(OWNER_2_PENDING_OTP);
+
     await prisma.$transaction(async (tx) => {
         await tx.appointmentService.deleteMany();
         await tx.appointment.deleteMany();
@@ -31,15 +64,19 @@ async function main() {
                 {
                     id: 1,
                     name: 'Maya Johnson',
-                    phone: '+1 555 010 1001',
-                    otp_code: '246810',
-                    otp_expires_at: dateAt(0, 23, 59),
-                    otp_verified_at: dateAt(0, 9, 15),
+                    email: 'maya@example.com',
+                    password_hash: passwordHash,
+                    email_verified_at: dateAt(-30, 9),
                 },
                 {
                     id: 2,
                     name: 'Sofia Bennett',
-                    phone: '+1 555 010 1002',
+                    email: 'sofia@example.com',
+                    password_hash: passwordHash,
+                    otp_code_hash: pendingOtpHash,
+                    otp_expires_at: dateAt(1, 23, 59),
+                    otp_purpose: 'email_verification',
+                    otp_attempts: 0,
                 },
             ],
         });
@@ -114,11 +151,11 @@ async function main() {
 
         await tx.client.createMany({
             data: [
-                { id: 'client-alice', name: 'Alice Carter', phone_number: '+1 555 020 2001' },
-                { id: 'client-ben', name: 'Ben Davis', phone_number: '+1 555 020 2002' },
-                { id: 'client-clara', name: 'Clara Evans', phone_number: '+1 555 020 2003' },
-                { id: 'client-daniel', name: 'Daniel Flores', phone_number: '+1 555 020 2004' },
-                { id: 'client-emma', name: 'Emma Green', phone_number: '+1 555 020 2005' },
+                { id: 'client-alice', name: 'Alice Carter', email: 'alice.carter@example.com' },
+                { id: 'client-ben', name: 'Ben Davis', email: 'ben.davis@example.com' },
+                { id: 'client-clara', name: 'Clara Evans', email: 'clara.evans@example.com' },
+                { id: 'client-daniel', name: 'Daniel Flores', email: 'daniel.flores@example.com' },
+                { id: 'client-emma', name: 'Emma Green', email: 'emma.green@example.com' },
             ],
         });
 
@@ -127,37 +164,64 @@ async function main() {
                 {
                     id: 'appointment-completed',
                     client_id: 'client-alice',
-                    date: dateAt(-14, 10),
+                    date: openDayDateAt(-14, 10),
                     status: 'completed',
-                    confirmation_token: 'confirm-completed-001',
+                    confirmation_token_hash: sha256(APPOINTMENT_CONFIRMATION_TOKENS.completed),
+                    confirmation_expires_at: dateAt(-13, 23, 59),
                 },
                 {
                     id: 'appointment-confirmed',
                     client_id: 'client-ben',
-                    date: dateAt(1, 13, 30),
+                    date: openDayDateAt(9, 10),
                     status: 'confirmed',
-                    confirmation_token: 'confirm-confirmed-002',
+                    confirmation_token_hash: sha256(APPOINTMENT_CONFIRMATION_TOKENS.confirmed),
+                    confirmation_expires_at: dateAt(30, 23, 59),
+                    confirmed_at: dateAt(0, 9),
                 },
                 {
                     id: 'appointment-pending',
                     client_id: 'client-clara',
-                    date: dateAt(3, 15),
+                    date: openDayDateAt(2, 13),
                     status: 'pending',
-                    confirmation_token: 'confirm-pending-003',
+                    confirmation_token_hash: sha256(APPOINTMENT_CONFIRMATION_TOKENS.pending),
+                    confirmation_expires_at: dateAt(2, 23, 59),
+                    confirmed_at: null,
+                },
+                {
+                    id: 'appointment-expired-pending',
+                    client_id: 'client-clara',
+                    date: openDayDateAt(16, 12),
+                    status: 'pending',
+                    confirmation_token_hash: sha256(APPOINTMENT_CONFIRMATION_TOKENS.expiredPending),
+                    confirmation_expires_at: dateAt(-1, 23, 59),
+                    confirmed_at: null,
                 },
                 {
                     id: 'appointment-cancelled',
                     client_id: 'client-daniel',
-                    date: dateAt(-3, 11),
+                    date: openDayDateAt(23, 11),
                     status: 'cancelled',
-                    confirmation_token: 'confirm-cancelled-004',
+                    confirmation_token_hash: sha256(APPOINTMENT_CONFIRMATION_TOKENS.cancelled),
+                    confirmation_expires_at: dateAt(-1, 23, 59),
+                    cancel_token_hash: sha256(APPOINTMENT_CANCEL_TOKEN),
+                    cancelled_at: dateAt(0, 9),
+                },
+                {
+                    id: 'appointment-no-show',
+                    client_id: 'client-emma',
+                    date: openDayDateAt(-28, 10),
+                    status: 'no_show',
+                    confirmation_token_hash: sha256(APPOINTMENT_CONFIRMATION_TOKENS.noShow),
+                    confirmation_expires_at: dateAt(-27, 23, 59),
                 },
                 {
                     id: 'appointment-multi-service',
                     client_id: 'client-emma',
-                    date: dateAt(7, 10),
+                    date: openDayDateAt(30, 10),
                     status: 'confirmed',
-                    confirmation_token: 'confirm-multi-005',
+                    confirmation_token_hash: sha256(APPOINTMENT_CONFIRMATION_TOKENS.multiService),
+                    confirmation_expires_at: dateAt(30, 23, 59),
+                    confirmed_at: dateAt(0, 9),
                 },
             ],
         });
@@ -176,16 +240,24 @@ async function main() {
                     id: 'appointment-service-confirmed-massage',
                     appointment_id: 'appointment-confirmed',
                     service_id: 'service-massage',
-                    start_time: timeAt(13, 30),
-                    end_time: timeAt(14, 45),
+                    start_time: timeAt(10, 30),
+                    end_time: timeAt(11, 45),
                     status: 'confirmed',
                 },
                 {
                     id: 'appointment-service-pending-brows',
                     appointment_id: 'appointment-pending',
                     service_id: 'service-brows',
-                    start_time: timeAt(15),
-                    end_time: timeAt(15, 30),
+                    start_time: timeAt(13),
+                    end_time: timeAt(13, 30),
+                    status: 'pending',
+                },
+                {
+                    id: 'appointment-service-expired-pending-manicure',
+                    appointment_id: 'appointment-expired-pending',
+                    service_id: 'service-manicure',
+                    start_time: timeAt(12),
+                    end_time: timeAt(12, 45),
                     status: 'pending',
                 },
                 {
@@ -195,6 +267,14 @@ async function main() {
                     start_time: timeAt(11),
                     end_time: timeAt(11, 45),
                     status: 'cancelled',
+                },
+                {
+                    id: 'appointment-service-no-show-nails',
+                    appointment_id: 'appointment-no-show',
+                    service_id: 'service-nails',
+                    start_time: timeAt(10),
+                    end_time: timeAt(11),
+                    status: 'no_show',
                 },
                 {
                     id: 'appointment-service-multi-facial',
@@ -217,6 +297,12 @@ async function main() {
     });
 
     console.log('Seeded owners, opening hours, rooms, services, clients, and appointments.');
+    console.log('Development login password:', DEV_PASSWORD);
+    console.log('Maya login:', 'maya@example.com');
+    console.log('Sofia login:', 'sofia@example.com');
+    console.log('Sofia email-verification OTP:', OWNER_2_PENDING_OTP);
+    console.log('Appointment confirmation tokens:', APPOINTMENT_CONFIRMATION_TOKENS);
+    console.log('Appointment cancellation token:', APPOINTMENT_CANCEL_TOKEN);
 }
 
 main()

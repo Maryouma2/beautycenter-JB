@@ -10,7 +10,7 @@ const appointmentServiceValidation = z.object({
 
 export const appointmentValidation = z.object({
     name: z.string().min(3).max(15),
-    phone_number: z.string().regex(/^(\+961 ?)?\d{7,8}$/, "Enter a valid Lebanese number"),
+    email: z.string().email("Enter a valid email address"),
     date: z.iso.date(),
     services: z.array(appointmentServiceValidation).min(1)
 
@@ -23,6 +23,7 @@ export interface AppointmentResult {
     client_id: string,
     date: string,
     status: string,
+    confirmation_token?: string,
     services: {
         service_id: string,
         service_name: string,
@@ -42,7 +43,7 @@ export const getAppointmentConfirmValidation=z.object({
 })
 
 export const getAppointmentLookup=z.object({
-    phone_number:z.string().regex(/^(\+961 ?)?\d{7,8}$/, "Enter a valid Lebanese number"),
+    email: z.string().email("Enter a valid email address"),
 })
 
 export const cancelAppointmentSchema = z.object({

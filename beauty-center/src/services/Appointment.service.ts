@@ -31,15 +31,13 @@ export class appointmentService {
         return appointment
     }
 
-    static async getlookupAppointment(phone_number: string): Promise<AppointmentResult[]> {
-        const appointments = await AppointmentRepository.getLookupAppointment(phone_number);
+    static async getLookupAppointment(email: string): Promise<AppointmentResult[]> {
+        const appointments = await AppointmentRepository.getLookupAppointment(email);
+        const today = new Date().toISOString().slice(0, 10);
 
-        if (appointments.length === 0) {
-            const err = new Error("No appointments found for this phone number");
-            err.name = "NotFoundError";
-        }
-
-        return appointments
+        return appointments.filter(
+            (a) => a.status === "confirmed" && a.date >= today
+        );
     }
 
     static async cancelAppointment(appointment_id: string, confirmation_token: string) {
